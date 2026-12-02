@@ -1,0 +1,7 @@
+{
+  "provider": "gemini",
+  "api_key": "",
+  "model_name": "gemini-3.8-flash",
+  "deep_model_name": "gemini-3.8-flash",
+  "user_name": "Gioele"
+}

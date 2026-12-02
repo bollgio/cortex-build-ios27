@@ -1,0 +1,22 @@
+[
+  {
+    "id": "B1000000-0000-4000-8000-000000000001",
+    "domain": "scuola_generale",
+    "current_state": "Materie 1BT Scienze Applicate: matematica, italiano, inglese, scienze, storia, storia dell'arte, informatica/fisica",
+    "action_required": "",
+    "history_log": [],
+    "priority": "medium",
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "B1000000-0000-4000-8000-000000000002",
+    "domain": "progetti",
+    "current_state": "Sviluppo fork BruceIRF, gestione pagina TikTok 𝘾𝙊𝙍𝙀 𝙏𝙀𝘾𝙃 (guide tech accessibili), sviluppo piattaforma Cortex",
+    "action_required": "",
+    "history_log": [],
+    "priority": "high",
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  }
+]

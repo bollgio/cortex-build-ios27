@@ -1,0 +1,92 @@
+[
+  {
+    "id": "A1000000-0000-4000-8000-000000000001",
+    "category": "identity",
+    "key": "Nome",
+    "value": "Gioele S. Vallone",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000002",
+    "category": "identity",
+    "key": "Residenza",
+    "value": "Vive a Tursi (MT), Basilicata",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000003",
+    "category": "identity",
+    "key": "Scuola",
+    "value": "1° anno Liceo Scientifico - opzione Scienze Applicate (classe 1BT)",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000004",
+    "category": "social",
+    "key": "Stato sentimentale",
+    "value": "Single",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000005",
+    "category": "social",
+    "key": "Famiglia e amici",
+    "value": "Ha una sorella, ottimo rapporto con il padre; migliore amico e compagno di classe Gerardo; compagno di classe Francesco Vena",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000006",
+    "category": "hobby",
+    "key": "Passioni",
+    "value": "Musica (usa SoundCloud), basket, videogiochi: Red Dead Redemption 1, Minecraft, Phasmophobia, Roblox",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000007",
+    "category": "hobby",
+    "key": "Hardware & IoT",
+    "value": "Sperimenta con LilyGO T-Embed CC1101 Plus e moduli IR esterni; sviluppa BruceIRF (fork personale del firmware Bruce). Regola ferrea: zero saldature, solo cavi plug-and-play Qwiic/JST-SH e DuPont",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000008",
+    "category": "preference",
+    "key": "Wishlist hardware",
+    "value": "Vuole acquistare un modulo dual-band Wi-Fi BW16; non possiede né BW16 né nRF24L01 esterni al momento",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000009",
+    "category": "identity",
+    "key": "Setup Tech",
+    "value": "PC fisso Windows 10 (Intel Core i5-7500, 8 GB RAM, grafica integrata senza GPU dedicata), iPhone 11 (con AltStore e LiveContainer), iPhone legacy (4s, 5s, 6, 8), Nintendo Switch Lite, PS5, chiavetta multi-boot Ventoy 256 GB",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  },
+  {
+    "id": "A1000000-0000-4000-8000-000000000010",
+    "category": "style",
+    "key": "Stile abbigliamento",
+    "value": "Corporatura magra; preferisce t-shirt slim-fit abbinate a pantaloni wide-leg e sneakers (es. Nike Vomero 5 marrone/beige/crema)",
+    "confidence": 1.0,
+    "updated_at": "2026-12-02T00:00:00Z",
+    "deleted": false
+  }
+]

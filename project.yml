@@ -1,0 +1,27 @@
+name: Cortex
+options:
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+  indentWidth: 2
+  tabWidth: 2
+  usesTabs: false
+
+targets:
+  Cortex:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    resources:
+      - path: Resources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.cortex.memoryos
+      PRODUCT_NAME: Cortex
+      INFOPLIST_FILE: Resources/Info.plist
+      SWIFT_VERSION: "5.0"
+      TARGETED_DEVICE_FAMILY: "1,2"
+      CODE_SIGN_STYLE: Automatic
+      IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+      SWIFT_EMIT_LOC_STRINGS: NO
+      GENERATE_INFOPLIST_FILE: NO
