@@ -14,7 +14,7 @@ targets:
     sources:
       - path: Sources
     resources:
-      - path: Resources
+      - path: Resources/CortexMemory_template
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.cortex.memoryos
       PRODUCT_NAME: Cortex
