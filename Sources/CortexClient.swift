@@ -6,13 +6,12 @@
 import Foundation
 
 enum CortexError: LocalizedError {
-    case noAPIKey, invalidResponse, networkError(String), modelNotFound(String)
+    case noAPIKey, invalidResponse, networkError(String), modelNotFound(String), modelUnavailable(String)
     var errorDescription: String? {
         switch self {
         case .noAPIKey: return "API key non configurata."
         case .invalidResponse: return "Risposta del modello non valida."
-        case .networkError(let m): return m
-        case .modelNotFound(let m): return m
+        case .networkError(let m), .modelNotFound(let m), .modelUnavailable(let m): return m
         }
     }
 }
@@ -67,6 +66,11 @@ final class CortexClient {
                 onPhase("[03] Modello \(chosen) non disponibile, provo \(fallback)...")
                 raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: fallback, key: cleanKey, onDelta: onDelta)
                 fallbackNotice = "Fallback: \(fallback)"
+            } catch CortexError.modelUnavailable where chosen != "gemini-3.5-flash-lite" {
+                let fallback = "gemini-3.5-flash-lite"
+                onPhase("[03] \(chosen) sovraccarico (503), provo \(fallback)...")
+                raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: fallback, key: cleanKey, onDelta: onDelta)
+                fallbackNotice = "Fallback: \(fallback)"
             }
         case "groq":
             raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: cleanKey,
@@ -119,6 +123,19 @@ final class CortexClient {
                         onDelta: { _ in }
                     )
                     return (true, "Chiave valida! '\(chosen)' non è disponibile, ma '\(fallback)' funziona.")
+                } catch CortexError.modelUnavailable where chosen != "gemini-3.5-flash-lite" {
+                    let fallback = "gemini-3.5-flash-lite"
+                    _ = try await streamGemini(
+                        prompt: "Rispondi solo OK.",
+                        input: "OK",
+                        image: nil,
+                        history: [],
+                        model: fallback,
+                        key: cleanKey,
+                        maxTokens: 16,
+                        onDelta: { _ in }
+                    )
+                    return (true, "Chiave valida! '\(chosen)' è temporaneamente sovraccarico (503), ma '\(fallback)' funziona.")
                 }
             case "groq":
                 _ = try await streamOpenAI(
@@ -354,6 +371,13 @@ final class CortexClient {
             lower.contains("does not exist") ||
             lower.contains("invalid model") {
             return .modelNotFound("Modello '\(model)' non trovato o non supportato. Prova 'gemini-3.8-flash' o 'gemini-3.5-flash-lite' nelle Impostazioni.")
+        }
+
+        if status == 503 ||
+            apiStatus == "UNAVAILABLE" ||
+            lower.contains("high demand") ||
+            lower.contains("overloaded") {
+            return .modelUnavailable("Il modello '\(model)' è momentaneamente sovraccarico (503). Riprova tra qualche secondo.")
         }
 
         if status == 429 ||
