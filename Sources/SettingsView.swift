@@ -16,6 +16,9 @@ struct SettingsView: View {
     @State private var deepModel = ""
     @State private var userName = ""
     @State private var message = ""
+    @State private var isTesting = false
+    @State private var testMessage = ""
+    @State private var testOK = false
     @State private var shareURL: URL?
     @State private var showShare = false
     @State private var showImporter = false
@@ -45,10 +48,22 @@ struct SettingsView: View {
                 }
                 Section {
                     Button("Salva impostazioni") { save() }
+                    Button(action: runConnectionTest) {
+                        HStack {
+                            Text(isTesting ? "Verifica in corso..." : "Testa connessione")
+                            if isTesting { Spacer(); ProgressView() }
+                        }
+                    }
+                    .disabled(isTesting)
                     if !message.isEmpty { Text(message).font(.footnote).foregroundColor(.cxEmerald) }
+                    if !testMessage.isEmpty {
+                        Text(testMessage)
+                            .font(.footnote)
+                            .foregroundColor(testOK ? .cxEmerald : .orange)
+                    }
                 }
                 Section("Backup JSON") {
-                    Button("Esportabackup (.json)") { exportBackup() }
+                    Button("Esporta backup (.json)") { exportBackup() }
                     Button("Importa backup (.json)") { showImporter = true }
                 }
             }
@@ -75,12 +90,32 @@ struct SettingsView: View {
     private func save() {
         var s = store.settings
         s.provider = provider
-        s.api_key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        s.model_name = modelName.isEmpty ? "gemini-3.8-flash" : modelName
-        s.deep_model_name = deepModel.isEmpty ? s.model_name : deepModel
-        s.user_name = userName.isEmpty ? "Gioele" : userName
+        s.api_key = CortexClient.sanitizeKey(apiKey)
+        s.model_name = CortexClient.sanitizeModel(modelName)
+        s.deep_model_name = CortexClient.sanitizeModel(deepModel, fallback: s.model_name)
+        s.user_name = userName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.user_name.isEmpty { s.user_name = "Gioele" }
+        apiKey = s.api_key
+        modelName = s.model_name
+        deepModel = s.deep_model_name
         store.saveSettings(s)
         message = "Salvato."
+    }
+
+    private func runConnectionTest() {
+        isTesting = true
+        testMessage = ""
+        let p = provider
+        let k = apiKey
+        let m = modelName
+        Task {
+            let result = await CortexClient.shared.testConnection(provider: p, apiKey: k, model: m)
+            await MainActor.run {
+                isTesting = false
+                testOK = result.ok
+                testMessage = result.message
+            }
+        }
     }
 
     private func exportBackup() {

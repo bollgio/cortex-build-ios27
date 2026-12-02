@@ -113,6 +113,7 @@ struct MemoryMutation: Codable {
 struct CortexLLMResponse {
     var reply: String
     var mutations: [MemoryMutation]
+    var notice: String? = nil
 }
 
 // MARK: - Type-erased Codable

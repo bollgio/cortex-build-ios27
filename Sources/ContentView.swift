@@ -169,6 +169,7 @@ struct ContentView: View {
         isThinking = true
         phase = "[01] Lettura sinapsi..."
 
+        let history = store.sessionChat
         let imageNote = chatImage != nil ? "foto allegata" : nil
         messages.append(ChatItem(id: UUID().uuidString, role: "user", content: text, image: UIImage(data: pickedData ?? Data())))
         store.appendChat(role: "user", content: text, imageNote: imageNote)
@@ -180,7 +181,6 @@ struct ContentView: View {
 
         let liveID = UUID().uuidString
         messages.append(ChatItem(id: liveID, role: "assistant", content: ""))
-        let history = store.sessionChat
 
         Task {
             do {
@@ -201,7 +201,8 @@ struct ContentView: View {
                     },
                     onPhase: { p in DispatchQueue.main.async { self.phase = p } }
                 )
-                let pills = store.applyMutations(response.mutations)
+                var pills = store.applyMutations(response.mutations)
+                if let notice = response.notice, !notice.isEmpty { pills.append(notice) }
                 store.appendChat(role: "assistant", content: response.reply)
                 await MainActor.run {
                     if let i = self.messages.firstIndex(where: { $0.id == liveID }) {

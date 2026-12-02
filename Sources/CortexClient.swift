@@ -6,12 +6,13 @@
 import Foundation
 
 enum CortexError: LocalizedError {
-    case noAPIKey, invalidResponse, networkError(String)
+    case noAPIKey, invalidResponse, networkError(String), modelNotFound(String)
     var errorDescription: String? {
         switch self {
         case .noAPIKey: return "API key non configurata."
         case .invalidResponse: return "Risposta del modello non valida."
-        case .networkError(let m): return "Errore di rete: \(m)"
+        case .networkError(let m): return m
+        case .modelNotFound(let m): return m
         }
     }
 }
@@ -19,6 +20,17 @@ enum CortexError: LocalizedError {
 final class CortexClient {
     static let shared = CortexClient()
     private init() {}
+
+    static func sanitizeKey(_ raw: String) -> String {
+        let stripped = raw.components(separatedBy: .whitespacesAndNewlines).joined()
+        let invisible = CharacterSet(charactersIn: "\u{200B}\u{200C}\u{200D}\u{FEFF}")
+        return stripped.components(separatedBy: invisible).joined()
+    }
+
+    static func sanitizeModel(_ raw: String, fallback: String = "gemini-3.8-flash") -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? fallback : trimmed
+    }
 
     // MARK: - Public streaming entry
 
@@ -33,33 +45,113 @@ final class CortexClient {
         onDelta: @escaping (String) -> Void,
         onPhase: @escaping (String) -> Void
     ) async throws -> CortexLLMResponse {
-        guard !settings.api_key.isEmpty else { throw CortexError.noAPIKey }
+        let cleanKey = Self.sanitizeKey(settings.api_key)
+        guard !cleanKey.isEmpty else { throw CortexError.noAPIKey }
 
         onPhase("[01] Lettura sinapsi...")
-        let model = deep ? settings.deep_model_name : settings.model_name
-        let chosen = model.isEmpty ? "gemini-3.8-flash" : model
+        let chosen = Self.sanitizeModel(deep ? settings.deep_model_name : settings.model_name)
         let prompt = buildPrompt(userName: settings.user_name, nodes: nodes, history: history)
         var text = userInput
         if let note = imageNote, !note.isEmpty { text += "\n\n[Immagine allegata: \(note)]" }
         if image != nil { onPhase("[02] Analisi visiva...") }
         onPhase("[03] Elaborazione neural stream...")
 
-        let raw: String
+        var raw: String
+        var fallbackNotice: String? = nil
         switch settings.provider {
         case "gemini":
-            raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key, onDelta: onDelta)
+            do {
+                raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: chosen, key: cleanKey, onDelta: onDelta)
+            } catch CortexError.modelNotFound where chosen != "gemini-3.5-flash-lite" {
+                let fallback = "gemini-3.5-flash-lite"
+                onPhase("[03] Modello \(chosen) non disponibile, provo \(fallback)...")
+                raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: fallback, key: cleanKey, onDelta: onDelta)
+                fallbackNotice = "Fallback: \(fallback)"
+            }
         case "groq":
-            raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key,
+            raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: cleanKey,
                                          urlString: "https://api.groq.com/openai/v1/chat/completions", onDelta: onDelta)
         case "openrouter":
-            raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key,
+            raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: cleanKey,
                                          urlString: "https://openrouter.ai/api/v1/chat/completions", onDelta: onDelta)
         default:
             throw CortexError.invalidResponse
         }
 
         onPhase("[04] Salvataggio memoria...")
-        return parseTagged(raw)
+        var parsed = parseTagged(raw)
+        parsed.notice = fallbackNotice
+        return parsed
+    }
+
+    // MARK: - Connection diagnostic
+
+    func testConnection(provider: String, apiKey: String, model: String) async -> (ok: Bool, message: String) {
+        let cleanKey = Self.sanitizeKey(apiKey)
+        guard !cleanKey.isEmpty else { return (false, "Inserisci prima una API key.") }
+        let chosen = Self.sanitizeModel(model)
+
+        do {
+            switch provider {
+            case "gemini":
+                do {
+                    _ = try await streamGemini(
+                        prompt: "Rispondi solo OK.",
+                        input: "OK",
+                        image: nil,
+                        history: [],
+                        model: chosen,
+                        key: cleanKey,
+                        maxTokens: 16,
+                        onDelta: { _ in }
+                    )
+                    return (true, "Connessione riuscita! Chiave e modello (\(chosen)) validi.")
+                } catch CortexError.modelNotFound where chosen != "gemini-3.5-flash-lite" {
+                    let fallback = "gemini-3.5-flash-lite"
+                    _ = try await streamGemini(
+                        prompt: "Rispondi solo OK.",
+                        input: "OK",
+                        image: nil,
+                        history: [],
+                        model: fallback,
+                        key: cleanKey,
+                        maxTokens: 16,
+                        onDelta: { _ in }
+                    )
+                    return (true, "Chiave valida! '\(chosen)' non è disponibile, ma '\(fallback)' funziona.")
+                }
+            case "groq":
+                _ = try await streamOpenAI(
+                    prompt: "Rispondi solo OK.",
+                    input: "OK",
+                    image: nil,
+                    history: [],
+                    model: chosen,
+                    key: cleanKey,
+                    urlString: "https://api.groq.com/openai/v1/chat/completions",
+                    maxTokens: 16,
+                    onDelta: { _ in }
+                )
+                return (true, "Connessione Groq riuscita! Modello: \(chosen).")
+            case "openrouter":
+                _ = try await streamOpenAI(
+                    prompt: "Rispondi solo OK.",
+                    input: "OK",
+                    image: nil,
+                    history: [],
+                    model: chosen,
+                    key: cleanKey,
+                    urlString: "https://openrouter.ai/api/v1/chat/completions",
+                    maxTokens: 16,
+                    onDelta: { _ in }
+                )
+                return (true, "Connessione OpenRouter riuscita! Modello: \(chosen).")
+            default:
+                return (false, "Provider non supportato.")
+            }
+        } catch {
+            return (false, error.localizedDescription)
+        }
     }
 
     // MARK: - Prompt
@@ -119,24 +211,29 @@ final class CortexClient {
     // MARK: - Gemini SSE stream
 
     private func streamGemini(prompt: String, input: String, image: ChatImage?, history: [ChatTurn],
-                              model: String, key: String, onDelta: @escaping (String) -> Void) async throws -> String {
+                              model: String, key: String, maxTokens: Int = 16384,
+                              onDelta: @escaping (String) -> Void) async throws -> String {
         var comps = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):streamGenerateContent")
         comps?.queryItems = [URLQueryItem(name: "alt", value: "sse"), URLQueryItem(name: "key", value: key)]
         guard let url = comps?.url else { throw CortexError.invalidResponse }
 
-        var parts: [[String: Any]] = [["text": input]]
+        let safeInput = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "[immagine]" : input
+        var parts: [[String: Any]] = [["text": safeInput]]
         if let img = image { parts.append(["inline_data": ["mime_type": img.mime_type, "data": img.base64]]) }
-        var contents: [[String: Any]] = [["role": "user", "parts": parts]]
+        var contents: [[String: Any]] = []
         for turn in history.suffix(16) {
-            contents.insert(["role": turn.role == "assistant" ? "model" : "user", "parts": [["text": turn.content]]], at: contents.count - 1)
+            let trimmed = turn.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            contents.append(["role": turn.role == "assistant" ? "model" : "user", "parts": [["text": trimmed]]])
         }
+        contents.append(["role": "user", "parts": parts])
 
         let body: [String: Any] = [
             "system_instruction": ["parts": [["text": prompt]]],
             "contents": contents,
-            "generationConfig": ["maxOutputTokens": 16384, "temperature": 0.4]
+            "generationConfig": ["maxOutputTokens": maxTokens, "temperature": 0.4]
         ]
-        return try await sse(url: url, headers: ["Content-Type": "application/json"], body: body, onDelta: onDelta) { json in
+        return try await sse(url: url, headers: ["Content-Type": "application/json"], body: body, model: model, onDelta: onDelta) { json in
             guard let candidates = json["candidates"] as? [[String: Any]],
                   let content = candidates.first?["content"] as? [String: Any],
                   let ps = content["parts"] as? [[String: Any]] else { return nil }
@@ -147,7 +244,7 @@ final class CortexClient {
     // MARK: - OpenAI-compatible SSE stream
 
     private func streamOpenAI(prompt: String, input: String, image: ChatImage?, history: [ChatTurn],
-                              model: String, key: String, urlString: String,
+                              model: String, key: String, urlString: String, maxTokens: Int = 16384,
                               onDelta: @escaping (String) -> Void) async throws -> String {
         guard let url = URL(string: urlString) else { throw CortexError.invalidResponse }
         var userContent: Any = input
@@ -158,14 +255,18 @@ final class CortexClient {
             ]
         }
         var messages: [[String: Any]] = [["role": "system", "content": prompt]]
-        for turn in history.suffix(16) { messages.append(["role": turn.role, "content": turn.content]) }
+        for turn in history.suffix(16) {
+            let trimmed = turn.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+            messages.append(["role": turn.role, "content": trimmed])
+        }
         messages.append(["role": "user", "content": userContent])
 
         let body: [String: Any] = ["model": model, "messages": messages, "stream": true,
-                                   "max_tokens": 16384, "temperature": 0.4]
+                                   "max_tokens": maxTokens, "temperature": 0.4]
         return try await sse(url: url,
                              headers: ["Content-Type": "application/json", "Authorization": "Bearer \(key)"],
-                             body: body, onDelta: onDelta) { json in
+                             body: body, model: model, onDelta: onDelta) { json in
             guard let choices = json["choices"] as? [[String: Any]],
                   let delta = choices.first?["delta"] as? [String: Any] else { return nil }
             return delta["content"] as? String
@@ -174,7 +275,7 @@ final class CortexClient {
 
     // MARK: - Generic SSE reader
 
-    private func sse(url: URL, headers: [String: String], body: [String: Any],
+    private func sse(url: URL, headers: [String: String], body: [String: Any], model: String,
                      onDelta: @escaping (String) -> Void,
                      extract: @escaping ([String: Any]) -> String?) async throws -> String {
         var req = URLRequest(url: url)
@@ -184,13 +285,12 @@ final class CortexClient {
 
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            // Read the server's error body so the user sees the real reason.
             var errorText = ""
-            for try await line in bytes.lines.prefix(20) {
+            for try await line in bytes.lines.prefix(40) {
                 errorText += line
-                if errorText.count > 1500 { break }
+                if errorText.count > 2500 { break }
             }
-            throw CortexError.networkError("HTTP \(http.statusCode): \(errorText.isEmpty ? "nessun dettaglio" : errorText)")
+            throw mapHTTPError(status: http.statusCode, body: errorText, model: model)
         }
 
         var raw = ""
@@ -212,6 +312,72 @@ final class CortexClient {
         }
         if raw.isEmpty { throw CortexError.invalidResponse }
         return raw
+    }
+
+    private func mapHTTPError(status: Int, body: String, model: String) -> CortexError {
+        var errObj: [String: Any]? = nil
+        if let data = body.data(using: .utf8),
+           let parsed = try? JSONSerialization.jsonObject(with: data) {
+            if let dict = parsed as? [String: Any] {
+                errObj = (dict["error"] as? [String: Any]) ?? dict
+            } else if let arr = parsed as? [[String: Any]], let first = arr.first {
+                errObj = (first["error"] as? [String: Any]) ?? first
+            }
+        }
+
+        let apiMessage = (errObj?["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let apiStatus = (errObj?["status"] as? String ?? "").uppercased()
+        let details = errObj?["details"] as? [[String: Any]] ?? []
+        let reasons = details.compactMap { ($0["reason"] as? String)?.uppercased() }
+        let lower = apiMessage.lowercased()
+
+        if reasons.contains("API_KEY_INVALID") ||
+            lower.contains("api key not valid") ||
+            lower.contains("invalid api key") ||
+            lower.contains("incorrect api key") ||
+            status == 401 {
+            return .networkError("Chiave API non valida. Controlla di averla copiata senza spazi da https://aistudio.google.com/apikey e che l'API Generative Language sia attiva.")
+        }
+
+        if reasons.contains("SERVICE_DISABLED") ||
+            reasons.contains("API_NOT_ACTIVATED") ||
+            lower.contains("has not been used in project") ||
+            lower.contains("is disabled") ||
+            lower.contains("not enabled") {
+            return .networkError("L'API Generative Language non è attiva per questa chiave. Attivala su Google AI Studio o Google Cloud Console.")
+        }
+
+        if status == 404 ||
+            apiStatus == "NOT_FOUND" ||
+            lower.contains("not found") ||
+            lower.contains("is not supported for generatecontent") ||
+            lower.contains("does not exist") ||
+            lower.contains("invalid model") {
+            return .modelNotFound("Modello '\(model)' non trovato o non supportato. Prova 'gemini-3.8-flash' o 'gemini-3.5-flash-lite' nelle Impostazioni.")
+        }
+
+        if status == 429 ||
+            apiStatus == "RESOURCE_EXHAUSTED" ||
+            reasons.contains("RATE_LIMIT_EXCEEDED") ||
+            lower.contains("quota") ||
+            lower.contains("rate limit") {
+            return .networkError("Quota API esaurita o troppe richieste. Attendi qualche secondo o controlla i limiti su Google AI Studio.")
+        }
+
+        if lower.contains("location is not supported") || lower.contains("country") {
+            return .networkError("Regione non supportata dall'API.")
+        }
+
+        if status == 403 {
+            return .networkError("Accesso negato (403). Verifica i permessi della chiave API.")
+        }
+
+        if !apiMessage.isEmpty {
+            let short = String(apiMessage.prefix(160))
+            return .networkError("Richiesta rifiutata (HTTP \(status)): \(short)")
+        }
+
+        return .networkError("Errore di connessione (HTTP \(status)). Controlla chiave API, modello e connessione.")
     }
 
     // MARK: - Tag parsing
