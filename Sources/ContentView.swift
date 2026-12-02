@@ -8,7 +8,7 @@ import UIKit
 
 struct ChatItem: Identifiable {
     let id: String
-    let role: String              // user | assistant | system
+    var role: String              // user | assistant | system
     var content: String
     var pills: [String] = []
     var image: UIImage? = nil

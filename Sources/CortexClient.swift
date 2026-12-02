@@ -50,10 +50,10 @@ final class CortexClient {
             raw = try await streamGemini(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key, onDelta: onDelta)
         case "groq":
             raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key,
-                                         url: "https://api.groq.com/openai/v1/chat/completions", onDelta: onDelta)
+                                         urlString: "https://api.groq.com/openai/v1/chat/completions", onDelta: onDelta)
         case "openrouter":
             raw = try await streamOpenAI(prompt: prompt, input: text, image: image, history: history, model: chosen, key: settings.api_key,
-                                         url: "https://openrouter.ai/api/v1/chat/completions", onDelta: onDelta)
+                                         urlString: "https://openrouter.ai/api/v1/chat/completions", onDelta: onDelta)
         default:
             throw CortexError.invalidResponse
         }
@@ -212,7 +212,7 @@ final class CortexClient {
 
     /// Returns only the <reply> portion while streaming; drops <mutations> entirely.
     private func visiblePart(_ raw: String) -> String {
-        if let start = raw.range(of: "<reply>") {
+        if raw.range(of: "<reply>") != nil {
             let after = raw[raw.range(of: "<reply>")!.upperBound...]
             if let end = after.range(of: "</reply>") { return String(after[..<end.lowerBound]) }
             return String(after)

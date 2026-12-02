@@ -38,7 +38,7 @@ struct MarkdownView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                switch block.kind {
+                switch block {
                 case .code(let code):
                     CodeBlock(code: code)
                 case .heading(let level, let content):
