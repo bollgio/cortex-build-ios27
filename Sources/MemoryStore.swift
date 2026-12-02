@@ -50,7 +50,7 @@ final class MemoryStore: ObservableObject {
             let dest = root.appendingPathComponent(name)
             if !FileManager.default.fileExists(atPath: dest.path),
                let bundled = Bundle.main.url(forResource: name.replacingOccurrences(of: ".json", with: ""),
-                                             withExtension: "json", subdirectory: "CortexMemory_template") {
+                                             withExtension: "json") {
                 try? FileManager.default.copyItem(at: bundled, to: dest)
             }
             if !FileManager.default.fileExists(atPath: dest.path) {
