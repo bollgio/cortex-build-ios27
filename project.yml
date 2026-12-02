@@ -13,8 +13,6 @@ targets:
     platform: iOS
     sources:
       - path: Sources
-    resources:
-      - path: Resources/CortexMemory_template
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.cortex.memoryos
       PRODUCT_NAME: Cortex
