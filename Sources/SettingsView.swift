@@ -75,7 +75,7 @@ struct SettingsView: View {
     private func save() {
         var s = store.settings
         s.provider = provider
-        s.api_key = apiKey
+        s.api_key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
         s.model_name = modelName.isEmpty ? "gemini-3.8-flash" : modelName
         s.deep_model_name = deepModel.isEmpty ? s.model_name : deepModel
         s.user_name = userName.isEmpty ? "Gioele" : userName

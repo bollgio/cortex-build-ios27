@@ -184,7 +184,13 @@ final class CortexClient {
 
         let (bytes, response) = try await URLSession.shared.bytes(for: req)
         if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-            throw CortexError.networkError("HTTP \(http.statusCode)")
+            // Read the server's error body so the user sees the real reason.
+            var errorText = ""
+            for try await line in bytes.lines.prefix(20) {
+                errorText += line
+                if errorText.count > 1500 { break }
+            }
+            throw CortexError.networkError("HTTP \(http.statusCode): \(errorText.isEmpty ? "nessun dettaglio" : errorText)")
         }
 
         var raw = ""
